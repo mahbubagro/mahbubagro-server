@@ -3,4 +3,5 @@ coverage/
 .env
 .env.*
 !.env.example
+renderlogs.txt
 npm-debug.log*
