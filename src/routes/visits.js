@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import Animal from "../models/Animal.js";
 import Case from "../models/Case.js";
 import Visit from "../models/Visit.js";
+import { getClinicImage } from "../utils/clinicImage.js";
 
 const router = Router();
 
@@ -22,6 +23,17 @@ router.get("/", async (request, response, next) => {
 router.post("/", async (request, response, next) => {
   try {
     const { animalId, caseId, visitedAt, locationType, locationAddress, complaint, temperatureC, weightKg, diagnosis, treatment, testResults, medications, doctorNotes, followUpAt, followUpNote, feeAmount, payments } = request.body;
+    const suppliedImages = request.body.images;
+    if (suppliedImages !== undefined && !Array.isArray(suppliedImages)) {
+      return response.status(400).json({ message: "ছবির তালিকা সঠিক নয়" });
+    }
+    if ((suppliedImages || []).length > 5) {
+      return response.status(400).json({ message: "একটি ভিজিটে সর্বোচ্চ ৫টি ছবি যোগ করা যাবে" });
+    }
+    const images = (suppliedImages || []).map((image) => getClinicImage(image?.publicId, request.user.clinicId, "visits"));
+    if (images.some((image) => !image)) {
+      return response.status(400).json({ message: "ভিজিটের ছবির তথ্য সঠিক নয়" });
+    }
     if (!mongoose.isValidObjectId(animalId) || !mongoose.isValidObjectId(caseId)) {
       return response.status(400).json({ message: "পশু ও কেস নির্বাচন করুন" });
     }
@@ -71,6 +83,7 @@ router.post("/", async (request, response, next) => {
       treatment,
       testResults,
       medications: safeMedications,
+      images,
       doctorNotes,
       followUpAt: followUpAt || null,
       followUpNote,

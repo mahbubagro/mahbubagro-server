@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import Animal from "../models/Animal.js";
 import Owner from "../models/Owner.js";
 import { nextAnimalCode } from "../utils/animalCode.js";
+import { getClinicImage } from "../utils/clinicImage.js";
 
 const router = Router();
 const speciesValues = ["cattle", "buffalo", "goat", "sheep", "dog", "cat", "poultry", "other"];
@@ -29,6 +30,12 @@ router.post("/", async (request, response, next) => {
     const { ownerId, species, tagNumber, name, breed, sex, birthDate, estimatedAgeMonths, weightKg, color, identifyingMarks, isPregnant, isLactating } = request.body;
     if (!mongoose.isValidObjectId(ownerId)) return response.status(400).json({ message: "সঠিক মালিক নির্বাচন করুন" });
     if (!speciesValues.includes(species)) return response.status(400).json({ message: "সঠিক প্রজাতি নির্বাচন করুন" });
+    const image = request.body.image === undefined
+      ? undefined
+      : getClinicImage(request.body.image?.publicId, request.user.clinicId, "animals");
+    if (request.body.image !== undefined && !image) {
+      return response.status(400).json({ message: "পশুর ছবির তথ্য সঠিক নয়" });
+    }
     const owner = await Owner.findOne({ _id: ownerId, clinicId: request.user.clinicId, deletedAt: null }).select("_id");
     if (!owner) return response.status(404).json({ message: "মালিককে পাওয়া যায়নি" });
     if (tagNumber) {
@@ -49,6 +56,7 @@ router.post("/", async (request, response, next) => {
       weightKg: weightKg === "" ? null : weightKg,
       color,
       identifyingMarks,
+      ...(image ? { image } : {}),
       isPregnant: Boolean(isPregnant),
       isLactating: Boolean(isLactating),
       createdBy: request.user.id,
@@ -64,6 +72,22 @@ router.get("/:animalId", async (request, response, next) => {
   try {
     const animal = await Animal.findOne({ _id: request.params.animalId, clinicId: request.user.clinicId, deletedAt: null })
       .populate("ownerId", "fullName phones village address").lean();
+    if (!animal) return response.status(404).json({ message: "পশুটিকে পাওয়া যায়নি" });
+    return response.json({ animal });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.patch("/:animalId/image", async (request, response, next) => {
+  try {
+    const image = getClinicImage(request.body?.publicId, request.user.clinicId, "animals");
+    if (!image) return response.status(400).json({ message: "পশুর ছবির তথ্য সঠিক নয়" });
+    const animal = await Animal.findOneAndUpdate(
+      { _id: request.params.animalId, clinicId: request.user.clinicId, deletedAt: null },
+      { $set: { image, updatedBy: request.user.id } },
+      { new: true, runValidators: true }
+    ).lean();
     if (!animal) return response.status(404).json({ message: "পশুটিকে পাওয়া যায়নি" });
     return response.json({ animal });
   } catch (error) {

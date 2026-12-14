@@ -26,6 +26,14 @@ const paymentSchema = new mongoose.Schema(
   { _id: true }
 );
 
+const imageSchema = new mongoose.Schema(
+  {
+    url: { type: String, required: true },
+    publicId: { type: String, required: true },
+  },
+  { _id: false }
+);
+
 const visitSchema = new mongoose.Schema(
   {
     clinicId: { type: mongoose.Schema.Types.ObjectId, ref: "Clinic", required: true, index: true },
@@ -41,6 +49,7 @@ const visitSchema = new mongoose.Schema(
     treatment: { type: String, trim: true, default: "", maxlength: 5000 },
     testResults: { type: String, trim: true, default: "", maxlength: 3000 },
     medications: { type: [medicationSchema], default: [] },
+    images: { type: [imageSchema], default: [] },
     doctorNotes: { type: String, trim: true, default: "", maxlength: 5000 },
     followUpAt: { type: Date, default: null },
     followUpNote: { type: String, trim: true, default: "" },
