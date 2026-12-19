@@ -2,6 +2,7 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import Animal from "../models/Animal.js";
 import Case from "../models/Case.js";
+import { requireRole } from "../middleware/auth.js";
 
 const router = Router();
 
@@ -60,7 +61,7 @@ router.get("/:caseId", async (request, response, next) => {
   }
 });
 
-router.patch("/:caseId", async (request, response, next) => {
+router.patch("/:caseId", requireRole("admin", "veterinarian"), async (request, response, next) => {
   try {
     if (!["open", "resolved", "archived"].includes(request.body.status)) {
       return response.status(400).json({ message: "কেসের সঠিক অবস্থা নির্বাচন করুন" });

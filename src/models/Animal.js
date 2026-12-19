@@ -32,5 +32,6 @@ const animalSchema = new mongoose.Schema(
 animalSchema.index({ clinicId: 1, animalCode: 1 }, { unique: true });
 animalSchema.index({ clinicId: 1, tagNumber: 1 }, { unique: true, partialFilterExpression: { tagNumber: { $type: "string" } } });
 animalSchema.index({ clinicId: 1, species: 1, status: 1 });
+animalSchema.index({ clinicId: 1, createdAt: -1 });
 
 export default mongoose.model("Animal", animalSchema);

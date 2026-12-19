@@ -64,5 +64,6 @@ const visitSchema = new mongoose.Schema(
 );
 visitSchema.index({ clinicId: 1, animalId: 1, visitedAt: -1 });
 visitSchema.index({ clinicId: 1, followUpAt: 1, followUpCompletedAt: 1 });
+visitSchema.index({ clinicId: 1, visitedAt: -1 });
 
 export default mongoose.model("Visit", visitSchema);

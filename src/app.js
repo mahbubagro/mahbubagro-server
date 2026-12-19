@@ -10,7 +10,11 @@ import visitRoutes from "./routes/visits.js";
 import dashboardRoutes from "./routes/dashboard.js";
 import searchRoutes from "./routes/search.js";
 import uploadRoutes from "./routes/uploads.js";
+import appointmentRoutes from "./routes/appointments.js";
+import activityRoutes from "./routes/activity.js";
+import reportRoutes from "./routes/reports.js";
 import { requireAuth } from "./middleware/auth.js";
+import { auditActivity } from "./middleware/auditActivity.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -31,6 +35,7 @@ app.use("/api/v1", rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHea
 app.get("/api/v1/health", (_request, response) => response.json({ status: "ok" }));
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1", requireAuth);
+app.use("/api/v1", auditActivity);
 app.use("/api/v1/owners", ownerRoutes);
 app.use("/api/v1/animals", animalRoutes);
 app.use("/api/v1/cases", caseRoutes);
@@ -38,6 +43,9 @@ app.use("/api/v1/visits", visitRoutes);
 app.use("/api/v1/dashboard", dashboardRoutes);
 app.use("/api/v1/search", searchRoutes);
 app.use("/api/v1/uploads", uploadRoutes);
+app.use("/api/v1/appointments", appointmentRoutes);
+app.use("/api/v1/activity", activityRoutes);
+app.use("/api/v1/reports", reportRoutes);
 
 app.use((request, response) => response.status(404).json({ message: "API endpoint পাওয়া যায়নি" }));
 app.use((error, _request, response, _next) => {

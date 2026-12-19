@@ -4,6 +4,7 @@ import Animal from "../models/Animal.js";
 import Owner from "../models/Owner.js";
 import { nextAnimalCode } from "../utils/animalCode.js";
 import { getClinicImage } from "../utils/clinicImage.js";
+import { requireRole } from "../middleware/auth.js";
 
 const router = Router();
 const speciesValues = ["cattle", "buffalo", "goat", "sheep", "dog", "cat", "poultry", "other"];
@@ -79,7 +80,7 @@ router.get("/:animalId", async (request, response, next) => {
   }
 });
 
-router.patch("/:animalId", async (request, response, next) => {
+router.patch("/:animalId", requireRole("admin", "veterinarian"), async (request, response, next) => {
   try {
     const allowedFields = ["ownerId", "tagNumber", "name", "breed", "sex", "birthDate", "estimatedAgeMonths", "weightKg", "color", "identifyingMarks", "isPregnant", "isLactating"];
     const updates = {};
@@ -119,7 +120,7 @@ router.patch("/:animalId", async (request, response, next) => {
   }
 });
 
-router.patch("/:animalId/image", async (request, response, next) => {
+router.patch("/:animalId/image", requireRole("admin", "veterinarian"), async (request, response, next) => {
   try {
     const image = getClinicImage(request.body?.publicId, request.user.clinicId, "animals");
     if (!image) return response.status(400).json({ message: "পশুর ছবির তথ্য সঠিক নয়" });

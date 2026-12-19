@@ -27,5 +27,6 @@ const ownerSchema = new mongoose.Schema(
 ownerSchema.index({ clinicId: 1, fullName: 1 });
 ownerSchema.index({ clinicId: 1, "phones.normalized": 1 });
 ownerSchema.index({ clinicId: 1, village: 1 });
+ownerSchema.index({ clinicId: 1, createdAt: -1 });
 
 export default mongoose.model("Owner", ownerSchema);

@@ -19,5 +19,6 @@ const caseSchema = new mongoose.Schema(
   { timestamps: true }
 );
 caseSchema.index({ clinicId: 1, animalId: 1, status: 1, startedAt: -1 });
+caseSchema.index({ clinicId: 1, startedAt: -1 });
 
 export default mongoose.model("Case", caseSchema);
