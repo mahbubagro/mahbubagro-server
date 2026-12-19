@@ -79,6 +79,46 @@ router.get("/:animalId", async (request, response, next) => {
   }
 });
 
+router.patch("/:animalId", async (request, response, next) => {
+  try {
+    const allowedFields = ["ownerId", "tagNumber", "name", "breed", "sex", "birthDate", "estimatedAgeMonths", "weightKg", "color", "identifyingMarks", "isPregnant", "isLactating"];
+    const updates = {};
+    for (const field of allowedFields) {
+      if (request.body[field] !== undefined) updates[field] = request.body[field];
+    }
+    if (updates.ownerId && !mongoose.isValidObjectId(updates.ownerId)) {
+      return response.status(400).json({ message: "সঠিক মালিক নির্বাচন করুন" });
+    }
+    if (updates.ownerId) {
+      const owner = await Owner.findOne({ _id: updates.ownerId, clinicId: request.user.clinicId, deletedAt: null }).select("_id");
+      if (!owner) return response.status(404).json({ message: "মালিককে পাওয়া যায়নি" });
+    }
+    if (updates.tagNumber) {
+      const duplicate = await Animal.findOne({
+        clinicId: request.user.clinicId,
+        tagNumber: String(updates.tagNumber).trim(),
+        deletedAt: null,
+        _id: { $ne: request.params.animalId },
+      }).select("animalCode");
+      if (duplicate) return response.status(409).json({ message: `এই ট্যাগ নম্বরটি ${duplicate.animalCode}-এ ব্যবহৃত হয়েছে` });
+    }
+    if (updates.tagNumber !== undefined) updates.tagNumber = String(updates.tagNumber).trim() || null;
+    if (updates.birthDate === "") updates.birthDate = null;
+    if (updates.estimatedAgeMonths === "") updates.estimatedAgeMonths = null;
+    if (updates.weightKg === "") updates.weightKg = null;
+    updates.updatedBy = request.user.id;
+    const animal = await Animal.findOneAndUpdate(
+      { _id: request.params.animalId, clinicId: request.user.clinicId, deletedAt: null },
+      { $set: updates },
+      { new: true, runValidators: true }
+    ).populate("ownerId", "fullName phones village address").lean();
+    if (!animal) return response.status(404).json({ message: "পশুটিকে পাওয়া যায়নি" });
+    return response.json({ animal });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 router.patch("/:animalId/image", async (request, response, next) => {
   try {
     const image = getClinicImage(request.body?.publicId, request.user.clinicId, "animals");

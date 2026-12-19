@@ -48,4 +48,39 @@ router.post("/", async (request, response, next) => {
   }
 });
 
+router.get("/:caseId", async (request, response, next) => {
+  try {
+    const animalCase = await Case.findOne({ _id: request.params.caseId, clinicId: request.user.clinicId, deletedAt: null })
+      .populate("animalId", "animalCode name species ownerId")
+      .lean();
+    if (!animalCase) return response.status(404).json({ message: "কেসটি পাওয়া যায়নি" });
+    return response.json({ case: animalCase });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.patch("/:caseId", async (request, response, next) => {
+  try {
+    if (!["open", "resolved", "archived"].includes(request.body.status)) {
+      return response.status(400).json({ message: "কেসের সঠিক অবস্থা নির্বাচন করুন" });
+    }
+    const updates = {
+      status: request.body.status,
+      resolvedAt: request.body.status === "resolved" ? new Date() : null,
+      updatedBy: request.user.id,
+    };
+    if (request.body.summary !== undefined) updates.summary = String(request.body.summary).slice(0, 2000);
+    const animalCase = await Case.findOneAndUpdate(
+      { _id: request.params.caseId, clinicId: request.user.clinicId, deletedAt: null },
+      { $set: updates },
+      { new: true, runValidators: true }
+    ).lean();
+    if (!animalCase) return response.status(404).json({ message: "কেসটি পাওয়া যায়নি" });
+    return response.json({ case: animalCase });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 export default router;
