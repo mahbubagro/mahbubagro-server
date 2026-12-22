@@ -4,6 +4,7 @@ import Animal from "../models/Animal.js";
 import Case from "../models/Case.js";
 import Visit from "../models/Visit.js";
 import { getClinicImage } from "../utils/clinicImage.js";
+import { requireRole } from "../middleware/auth.js";
 
 const router = Router();
 
@@ -93,6 +94,50 @@ router.post("/", async (request, response, next) => {
       updatedBy: request.user.id,
     });
     return response.status(201).json({ visit });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.patch("/:visitId", requireRole("admin", "veterinarian"), async (request, response, next) => {
+  try {
+    const allowedFields = ["visitedAt", "complaint", "temperatureC", "weightKg", "diagnosis", "treatment", "testResults", "doctorNotes", "followUpAt", "followUpNote", "feeAmount"];
+    const updates = {};
+    for (const field of allowedFields) {
+      if (request.body[field] !== undefined) updates[field] = request.body[field];
+    }
+    if (updates.temperatureC === "") updates.temperatureC = null;
+    if (updates.weightKg === "") updates.weightKg = null;
+    if (updates.followUpAt === "") updates.followUpAt = null;
+    if (updates.visitedAt === "") updates.visitedAt = null;
+    if (updates.feeAmount !== undefined) {
+      updates.feeAmount = Number(updates.feeAmount);
+      if (!Number.isFinite(updates.feeAmount) || updates.feeAmount < 0) {
+        return response.status(400).json({ message: "ফি বা পরিশোধের পরিমাণ সঠিক নয়" });
+      }
+    }
+    updates.updatedBy = request.user.id;
+    const visit = await Visit.findOneAndUpdate(
+      { _id: request.params.visitId, clinicId: request.user.clinicId, deletedAt: null },
+      { $set: updates },
+      { new: true, runValidators: true }
+    ).populate("animalId", "animalCode name species").populate("caseId", "title status").lean();
+    if (!visit) return response.status(404).json({ message: "ভিজিটটি পাওয়া যায়নি" });
+    return response.json({ visit });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.delete("/:visitId", requireRole("admin", "veterinarian"), async (request, response, next) => {
+  try {
+    const visit = await Visit.findOneAndUpdate(
+      { _id: request.params.visitId, clinicId: request.user.clinicId, deletedAt: null },
+      { $set: { deletedAt: new Date(), updatedBy: request.user.id } },
+      { new: true }
+    ).select("_id");
+    if (!visit) return response.status(404).json({ message: "ভিজিটটি পাওয়া যায়নি" });
+    return response.json({ deleted: true });
   } catch (error) {
     return next(error);
   }

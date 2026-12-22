@@ -2,6 +2,8 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import Animal from "../models/Animal.js";
 import Owner from "../models/Owner.js";
+import Case from "../models/Case.js";
+import Visit from "../models/Visit.js";
 import { nextAnimalCode } from "../utils/animalCode.js";
 import { getClinicImage } from "../utils/clinicImage.js";
 import { requireRole } from "../middleware/auth.js";
@@ -131,6 +133,25 @@ router.patch("/:animalId/image", requireRole("admin", "veterinarian"), async (re
     ).lean();
     if (!animal) return response.status(404).json({ message: "পশুটিকে পাওয়া যায়নি" });
     return response.json({ animal });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.delete("/:animalId", requireRole("admin", "veterinarian"), async (request, response, next) => {
+  try {
+    const animal = await Animal.findOneAndUpdate(
+      { _id: request.params.animalId, clinicId: request.user.clinicId, deletedAt: null },
+      { $set: { deletedAt: new Date(), status: "archived", updatedBy: request.user.id } },
+      { new: true }
+    ).select("_id");
+    if (!animal) return response.status(404).json({ message: "পশুটিকে পাওয়া যায়নি" });
+    const deletedAt = new Date();
+    await Promise.all([
+      Case.updateMany({ animalId: animal._id, clinicId: request.user.clinicId, deletedAt: null }, { $set: { deletedAt, updatedBy: request.user.id } }),
+      Visit.updateMany({ animalId: animal._id, clinicId: request.user.clinicId, deletedAt: null }, { $set: { deletedAt, updatedBy: request.user.id } }),
+    ]);
+    return response.json({ deleted: true });
   } catch (error) {
     return next(error);
   }
