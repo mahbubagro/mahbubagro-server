@@ -13,7 +13,7 @@ Role policy: administrators have full access; veterinarians can edit animal/case
 
 ## Render keepalive
 
-`.github/workflows/keepalive.yml` sends a request to `/api/v1/health` every 10 minutes.
+`.github/workflows/keepalive.yml` sends a request to `/api/v1/health` every 3 minutes.
 It also supports a manual run from GitHub Actions.
 
 In this repository's **Settings > Secrets and variables > Actions**:
