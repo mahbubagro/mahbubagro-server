@@ -1,0 +1,41 @@
+name: Keep deployed services awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    name: Ping backend and frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Ping Render backend health endpoint
+        env:
+          BACKEND_KEEPALIVE_URL: ${{ vars.BACKEND_KEEPALIVE_URL || 'https://mahbubagro-server.onrender.com/api/v1/health' }}
+          KEEPALIVE_SECRET: ${{ secrets.KEEPALIVE_SECRET }}
+        run: |
+          headers=()
+          if [ -n "$KEEPALIVE_SECRET" ]; then
+            headers=(-H "X-Keepalive-Secret: $KEEPALIVE_SECRET")
+          fi
+
+          curl --fail --silent --show-error --retry 3 --retry-delay 10 \
+            --max-time 45 "${headers[@]}" "$BACKEND_KEEPALIVE_URL"
+
+      - name: Ping Vercel frontend health endpoint
+        env:
+          FRONTEND_KEEPALIVE_URL: ${{ vars.FRONTEND_KEEPALIVE_URL }}
+        run: |
+          if [ -z "$FRONTEND_KEEPALIVE_URL" ]; then
+            echo "FRONTEND_KEEPALIVE_URL is not configured; skipping frontend ping."
+            exit 0
+          fi
+
+          curl --fail --silent --show-error --retry 3 --retry-delay 10 \
+            --max-time 45 "$FRONTEND_KEEPALIVE_URL"
