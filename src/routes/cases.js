@@ -62,7 +62,7 @@ router.get("/:caseId", async (request, response, next) => {
   }
 });
 
-router.patch("/:caseId", requireRole("admin", "veterinarian"), async (request, response, next) => {
+router.patch("/:caseId", requireRole("admin", "veterinarian", "assistant"), async (request, response, next) => {
   try {
     const updates = {};
     if (request.body.status !== undefined) {
@@ -97,7 +97,7 @@ router.patch("/:caseId", requireRole("admin", "veterinarian"), async (request, r
   }
 });
 
-router.delete("/:caseId", requireRole("admin", "veterinarian"), async (request, response, next) => {
+router.delete("/:caseId", requireRole("admin", "veterinarian", "assistant"), async (request, response, next) => {
   try {
     const deletedAt = new Date();
     const animalCase = await Case.findOneAndUpdate(

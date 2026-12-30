@@ -62,7 +62,7 @@ router.get("/:ownerId", async (request, response, next) => {
   }
 });
 
-router.patch("/:ownerId", requireRole("admin", "veterinarian"), async (request, response, next) => {
+router.patch("/:ownerId", requireRole("admin", "veterinarian", "assistant"), async (request, response, next) => {
   try {
     if (request.body.fullName !== undefined && !String(request.body.fullName).trim()) {
       return response.status(400).json({ message: "মালিকের নাম আবশ্যক" });
@@ -94,7 +94,7 @@ router.patch("/:ownerId", requireRole("admin", "veterinarian"), async (request, 
   }
 });
 
-router.delete("/:ownerId", requireRole("admin", "veterinarian"), async (request, response, next) => {
+router.delete("/:ownerId", requireRole("admin", "veterinarian", "assistant"), async (request, response, next) => {
   try {
     const animalCount = await Animal.countDocuments({ ownerId: request.params.ownerId, clinicId: request.user.clinicId, deletedAt: null });
     if (animalCount > 0) {

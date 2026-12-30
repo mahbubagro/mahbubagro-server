@@ -99,7 +99,7 @@ router.post("/", async (request, response, next) => {
   }
 });
 
-router.patch("/:visitId", requireRole("admin", "veterinarian"), async (request, response, next) => {
+router.patch("/:visitId", requireRole("admin", "veterinarian", "assistant"), async (request, response, next) => {
   try {
     const allowedFields = ["visitedAt", "complaint", "temperatureC", "weightKg", "diagnosis", "treatment", "testResults", "doctorNotes", "followUpAt", "followUpNote", "feeAmount"];
     const updates = {};
@@ -129,7 +129,7 @@ router.patch("/:visitId", requireRole("admin", "veterinarian"), async (request, 
   }
 });
 
-router.delete("/:visitId", requireRole("admin", "veterinarian"), async (request, response, next) => {
+router.delete("/:visitId", requireRole("admin", "veterinarian", "assistant"), async (request, response, next) => {
   try {
     const visit = await Visit.findOneAndUpdate(
       { _id: request.params.visitId, clinicId: request.user.clinicId, deletedAt: null },

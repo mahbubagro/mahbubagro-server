@@ -82,7 +82,7 @@ router.get("/:animalId", async (request, response, next) => {
   }
 });
 
-router.patch("/:animalId", requireRole("admin", "veterinarian"), async (request, response, next) => {
+router.patch("/:animalId", requireRole("admin", "veterinarian", "assistant"), async (request, response, next) => {
   try {
     const allowedFields = ["ownerId", "tagNumber", "name", "breed", "sex", "birthDate", "estimatedAgeMonths", "weightKg", "color", "identifyingMarks", "isPregnant", "isLactating"];
     const updates = {};
@@ -122,7 +122,7 @@ router.patch("/:animalId", requireRole("admin", "veterinarian"), async (request,
   }
 });
 
-router.patch("/:animalId/image", requireRole("admin", "veterinarian"), async (request, response, next) => {
+router.patch("/:animalId/image", requireRole("admin", "veterinarian", "assistant"), async (request, response, next) => {
   try {
     const image = getClinicImage(request.body?.publicId, request.user.clinicId, "animals");
     if (!image) return response.status(400).json({ message: "পশুর ছবির তথ্য সঠিক নয়" });
@@ -138,7 +138,7 @@ router.patch("/:animalId/image", requireRole("admin", "veterinarian"), async (re
   }
 });
 
-router.delete("/:animalId", requireRole("admin", "veterinarian"), async (request, response, next) => {
+router.delete("/:animalId", requireRole("admin", "veterinarian", "assistant"), async (request, response, next) => {
   try {
     const animal = await Animal.findOneAndUpdate(
       { _id: request.params.animalId, clinicId: request.user.clinicId, deletedAt: null },
