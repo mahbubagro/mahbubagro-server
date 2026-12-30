@@ -1,5 +1,4 @@
 import { Router } from "express";
-import mongoose from "mongoose";
 import Animal from "../models/Animal.js";
 import Case from "../models/Case.js";
 import Owner from "../models/Owner.js";
@@ -13,7 +12,7 @@ router.get("/summary", async (request, response, next) => {
   try {
     const clinicId = request.user.clinicId;
     const { start, end } = getDhakaDayRange();
-    const [animals, openCases, todayFollowUps, todayAppointments, paymentRows] = await Promise.all([
+    const [animals, openCases, todayFollowUps, todayAppointments] = await Promise.all([
       Animal.countDocuments({ clinicId, deletedAt: null, status: "active" }),
       Case.countDocuments({ clinicId, deletedAt: null, status: "open" }),
       Visit.find({
@@ -27,12 +26,6 @@ router.get("/summary", async (request, response, next) => {
         startsAt: { $gte: start, $lt: end },
         status: "scheduled",
       }).populate("animalId", "animalCode name").sort({ startsAt: 1 }).limit(30).lean(),
-      Visit.aggregate([
-        { $match: { clinicId: new mongoose.Types.ObjectId(clinicId), deletedAt: null } },
-        { $project: { feeAmount: 1, paidAmount: { $sum: "$payments.amount" } } },
-        { $match: { $expr: { $gt: ["$feeAmount", "$paidAmount"] } } },
-        { $group: { _id: null, outstandingAmount: { $sum: { $subtract: ["$feeAmount", "$paidAmount"] } }, unpaidVisits: { $sum: 1 } } },
-      ]),
     ]);
     const ownerIds = [...new Set(todayFollowUps.map((visit) => visit.animalId?.ownerId?.toString()).filter(Boolean))];
     const owners = await Owner.find({ _id: { $in: ownerIds }, clinicId }).select("fullName").lean();
@@ -61,8 +54,6 @@ router.get("/summary", async (request, response, next) => {
       followUpsToday: populated.length,
       todayFollowUps: populated,
       todayAppointments: appointments,
-      outstandingAmount: paymentRows[0]?.outstandingAmount || 0,
-      unpaidVisits: paymentRows[0]?.unpaidVisits || 0,
     });
   } catch (error) {
     return next(error);

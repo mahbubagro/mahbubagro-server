@@ -84,10 +84,13 @@ router.get("/:animalId", async (request, response, next) => {
 
 router.patch("/:animalId", requireRole("admin", "veterinarian", "assistant"), async (request, response, next) => {
   try {
-    const allowedFields = ["ownerId", "tagNumber", "name", "breed", "sex", "birthDate", "estimatedAgeMonths", "weightKg", "color", "identifyingMarks", "isPregnant", "isLactating"];
+    const allowedFields = ["ownerId", "species", "tagNumber", "name", "breed", "sex", "birthDate", "estimatedAgeMonths", "weightKg", "color", "identifyingMarks", "isPregnant", "isLactating"];
     const updates = {};
     for (const field of allowedFields) {
       if (request.body[field] !== undefined) updates[field] = request.body[field];
+    }
+    if (updates.species && !speciesValues.includes(updates.species)) {
+      return response.status(400).json({ message: "সঠিক প্রজাতি নির্বাচন করুন" });
     }
     if (updates.ownerId && !mongoose.isValidObjectId(updates.ownerId)) {
       return response.status(400).json({ message: "সঠিক মালিক নির্বাচন করুন" });

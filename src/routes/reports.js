@@ -1,5 +1,4 @@
 import { Router } from "express";
-import mongoose from "mongoose";
 import ActivityLog from "../models/ActivityLog.js";
 import Animal from "../models/Animal.js";
 import Appointment from "../models/Appointment.js";
@@ -14,7 +13,7 @@ const router = Router();
 const reportRoles = requireRole("admin", "veterinarian");
 const datasetNames = ["visits", "animals", "owners", "cases", "appointments"];
 const datasetColumns = {
-  visits: ["animalCode", "case", "visitedAt", "complaint", "diagnosis", "treatment", "medications", "feeAmount", "paidAmount", "followUpAt"],
+  visits: ["animalCode", "case", "visitedAt", "complaint", "diagnosis", "treatment", "medications", "followUpAt"],
   animals: ["animalCode", "name", "species", "breed", "tagNumber", "sex", "weightKg", "owner", "ownerPhone", "createdAt"],
   owners: ["name", "phones", "village", "address", "email", "createdAt"],
   cases: ["title", "animalCode", "status", "type", "startedAt", "summary"],
@@ -83,8 +82,6 @@ async function loadReportData(clinicId, range) {
       diagnosis: visit.diagnosis,
       treatment: visit.treatment,
       medications: (visit.medications || []).map((medication) => medication.name).join(", "),
-      feeAmount: Number(visit.feeAmount || 0),
-      paidAmount: (visit.payments || []).reduce((total, payment) => total + Number(payment.amount || 0), 0),
       followUpAt: visit.followUpAt?.toISOString() || "",
     })),
     appointments: appointments.map((appointment) => ({
@@ -103,18 +100,13 @@ router.get("/summary", reportRoles, async (request, response, next) => {
   try {
     const range = getDateRange(request.query);
     const clinicId = request.user.clinicId;
-    const [visits, animals, cases, appointments, totals] = await Promise.all([
+    const [visits, animals, cases, appointments] = await Promise.all([
       Visit.countDocuments({ clinicId, deletedAt: null, ...(Object.keys(range).length ? { visitedAt: range } : {}) }),
       Animal.countDocuments({ clinicId, deletedAt: null, ...(Object.keys(range).length ? { createdAt: range } : {}) }),
       Case.countDocuments({ clinicId, deletedAt: null, ...(Object.keys(range).length ? { startedAt: range } : {}) }),
       Appointment.countDocuments({ clinicId, ...(Object.keys(range).length ? { startsAt: range } : {}) }),
-      Visit.aggregate([
-        { $match: { clinicId: new mongoose.Types.ObjectId(clinicId), deletedAt: null, ...(Object.keys(range).length ? { visitedAt: range } : {}) } },
-        { $project: { feeAmount: 1, paidAmount: { $sum: "$payments.amount" } } },
-        { $group: { _id: null, fees: { $sum: "$feeAmount" }, paid: { $sum: "$paidAmount" } } },
-      ]),
     ]);
-    return response.json({ visits, animals, cases, appointments, fees: totals[0]?.fees || 0, paid: totals[0]?.paid || 0 });
+    return response.json({ visits, animals, cases, appointments });
   } catch (error) {
     if (error instanceof DateRangeError) return response.status(400).json({ message: error.message });
     return next(error);
@@ -155,13 +147,13 @@ router.get("/backup", requireRole("admin"), async (request, response, next) => {
   try {
     const clinicId = request.user.clinicId;
     const [clinicOwners, clinicAnimals, clinicCases, clinicVisits, clinicAppointments, clinicActivities, clinicUsers] = await Promise.all([
-      Owner.find({ clinicId }).lean(),
-      Animal.find({ clinicId }).lean(),
-      Case.find({ clinicId }).lean(),
-      Visit.find({ clinicId }).lean(),
+      Owner.find({ clinicId, deletedAt: null }).lean(),
+      Animal.find({ clinicId, deletedAt: null }).lean(),
+      Case.find({ clinicId, deletedAt: null }).lean(),
+      Visit.find({ clinicId, deletedAt: null }).lean(),
       Appointment.find({ clinicId }).lean(),
       ActivityLog.find({ clinicId }).lean(),
-      User.find({ clinicId }).select("name email role isActive createdAt updatedAt").lean(),
+      User.find({ clinicId, deletedAt: null }).select("name email role isActive createdAt updatedAt").lean(),
     ]);
     response.setHeader("Content-Type", "application/json; charset=utf-8");
     response.setHeader("Content-Disposition", 'attachment; filename="mahbubagro-backup.json"');

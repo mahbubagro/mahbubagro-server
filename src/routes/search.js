@@ -60,10 +60,10 @@ router.get("/", async (request, response, next) => {
     const visitFilter = { clinicId, deletedAt: null };
     if (pattern) visitFilter.$or = [{ diagnosis: pattern }, { complaint: pattern }, { "medications.name": pattern }];
     if (hasDateFilter) visitFilter.visitedAt = dateRange;
-    const searchOwners = shouldSearch("owner") && Boolean(pattern || hasDateFilter);
-    const searchAnimals = shouldSearch("animal") && Boolean(pattern || species || hasDateFilter);
-    const searchCases = shouldSearch("case") && Boolean(pattern || status || hasDateFilter || species);
-    const searchVisits = shouldSearch("visit") && Boolean(pattern || hasDateFilter || species);
+    const searchOwners = shouldSearch("owner") && Boolean(pattern || hasDateFilter || entity === "owner");
+    const searchAnimals = shouldSearch("animal") && Boolean(pattern || species || hasDateFilter || entity === "animal");
+    const searchCases = shouldSearch("case") && Boolean(pattern || status || hasDateFilter || species || entity === "case");
+    const searchVisits = shouldSearch("visit") && Boolean(pattern || hasDateFilter || species || entity === "visit");
     if (species && (searchCases || searchVisits)) {
       const speciesAnimalIds = await Animal.find({ clinicId, deletedAt: null, species }).distinct("_id");
       if (searchCases) caseFilter.animalId = { $in: speciesAnimalIds };

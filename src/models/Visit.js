@@ -16,16 +16,6 @@ const medicationSchema = new mongoose.Schema(
   { _id: true }
 );
 
-const paymentSchema = new mongoose.Schema(
-  {
-    amount: { type: Number, required: true, min: 0 },
-    paidAt: { type: Date, default: Date.now },
-    method: { type: String, enum: ["cash", "mobile_banking", "bank", "other"], default: "cash" },
-    note: { type: String, trim: true, default: "" },
-  },
-  { _id: true }
-);
-
 const imageSchema = new mongoose.Schema(
   {
     url: { type: String, required: true },
@@ -54,8 +44,6 @@ const visitSchema = new mongoose.Schema(
     followUpAt: { type: Date, default: null },
     followUpNote: { type: String, trim: true, default: "" },
     followUpCompletedAt: { type: Date, default: null },
-    feeAmount: { type: Number, min: 0, default: 0 },
-    payments: { type: [paymentSchema], default: [] },
     deletedAt: { type: Date, default: null },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },

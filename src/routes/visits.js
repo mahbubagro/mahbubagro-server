@@ -23,7 +23,7 @@ router.get("/", async (request, response, next) => {
 
 router.post("/", async (request, response, next) => {
   try {
-    const { animalId, caseId, visitedAt, locationType, locationAddress, complaint, temperatureC, weightKg, diagnosis, treatment, testResults, medications, doctorNotes, followUpAt, followUpNote, feeAmount, payments } = request.body;
+    const { animalId, caseId, visitedAt, locationType, locationAddress, complaint, temperatureC, weightKg, diagnosis, treatment, testResults, medications, doctorNotes, followUpAt, followUpNote } = request.body;
     const suppliedImages = request.body.images;
     if (suppliedImages !== undefined && !Array.isArray(suppliedImages)) {
       return response.status(400).json({ message: "ছবির তালিকা সঠিক নয়" });
@@ -42,19 +42,6 @@ router.post("/", async (request, response, next) => {
     if (!animalCase) return response.status(400).json({ message: "নির্বাচিত কেসটি এই পশুর নয়" });
     const animal = await Animal.findOne({ _id: animalId, clinicId: request.user.clinicId, deletedAt: null }).select("_id");
     if (!animal) return response.status(404).json({ message: "পশুটিকে পাওয়া যায়নি" });
-    const safePayments = Array.isArray(payments) ? payments.map((payment) => ({
-      amount: Number(payment.amount),
-      paidAt: payment.paidAt || new Date(),
-      method: payment.method || "cash",
-      note: payment.note || "",
-    })) : [];
-    if (safePayments.some(({ amount }) => !Number.isFinite(amount) || amount < 0)) {
-      return response.status(400).json({ message: "পেমেন্টের পরিমাণ সঠিক নয়" });
-    }
-    const fee = Number(feeAmount || 0);
-    if (!Number.isFinite(fee) || fee < 0 || safePayments.reduce((total, payment) => total + payment.amount, 0) > fee) {
-      return response.status(400).json({ message: "ফি বা পরিশোধের পরিমাণ সঠিক নয়" });
-    }
     const safeMedications = Array.isArray(medications) ? medications.map((medication) => ({
       name: medication.name,
       dose: medication.dose || "",
@@ -88,8 +75,6 @@ router.post("/", async (request, response, next) => {
       doctorNotes,
       followUpAt: followUpAt || null,
       followUpNote,
-      feeAmount: fee,
-      payments: safePayments,
       createdBy: request.user.id,
       updatedBy: request.user.id,
     });
@@ -101,7 +86,7 @@ router.post("/", async (request, response, next) => {
 
 router.patch("/:visitId", requireRole("admin", "veterinarian", "assistant"), async (request, response, next) => {
   try {
-    const allowedFields = ["visitedAt", "complaint", "temperatureC", "weightKg", "diagnosis", "treatment", "testResults", "doctorNotes", "followUpAt", "followUpNote", "feeAmount"];
+    const allowedFields = ["visitedAt", "complaint", "temperatureC", "weightKg", "diagnosis", "treatment", "testResults", "doctorNotes", "followUpAt", "followUpNote"];
     const updates = {};
     for (const field of allowedFields) {
       if (request.body[field] !== undefined) updates[field] = request.body[field];
@@ -110,11 +95,31 @@ router.patch("/:visitId", requireRole("admin", "veterinarian", "assistant"), asy
     if (updates.weightKg === "") updates.weightKg = null;
     if (updates.followUpAt === "") updates.followUpAt = null;
     if (updates.visitedAt === "") updates.visitedAt = null;
-    if (updates.feeAmount !== undefined) {
-      updates.feeAmount = Number(updates.feeAmount);
-      if (!Number.isFinite(updates.feeAmount) || updates.feeAmount < 0) {
-        return response.status(400).json({ message: "ফি বা পরিশোধের পরিমাণ সঠিক নয়" });
+    if (request.body.medications !== undefined) {
+      if (!Array.isArray(request.body.medications)) return response.status(400).json({ message: "ওষুধের তালিকা সঠিক নয়" });
+      updates.medications = request.body.medications.map((medication) => ({
+        name: String(medication.name || "").trim(),
+        dose: medication.dose || "",
+        route: medication.route || "",
+        frequency: medication.frequency || "",
+        durationDays: medication.durationDays === "" || medication.durationDays == null ? null : medication.durationDays,
+        startDate: medication.startDate || null,
+        lastDoseDate: medication.lastDoseDate || null,
+        milkWithdrawalDays: medication.milkWithdrawalDays === "" || medication.milkWithdrawalDays == null ? null : medication.milkWithdrawalDays,
+        meatWithdrawalDays: medication.meatWithdrawalDays === "" || medication.meatWithdrawalDays == null ? null : medication.meatWithdrawalDays,
+        instructions: medication.instructions || "",
+      }));
+      if (updates.medications.some((medication) => !medication.name)) {
+        return response.status(400).json({ message: "প্রতিটি ওষুধের নাম দিন" });
       }
+    }
+    if (request.body.images !== undefined) {
+      if (!Array.isArray(request.body.images) || request.body.images.length > 5) {
+        return response.status(400).json({ message: "ভিজিটে সর্বোচ্চ ৫টি ছবি রাখা যাবে" });
+      }
+      const images = request.body.images.map((image) => getClinicImage(image?.publicId, request.user.clinicId, "visits"));
+      if (images.some((image) => !image)) return response.status(400).json({ message: "ভিজিটের ছবির তথ্য সঠিক নয়" });
+      updates.images = images;
     }
     updates.updatedBy = request.user.id;
     const visit = await Visit.findOneAndUpdate(
