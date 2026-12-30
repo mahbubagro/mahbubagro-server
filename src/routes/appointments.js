@@ -72,8 +72,22 @@ router.post("/", editableRoles, async (request, response, next) => {
 router.patch("/:appointmentId", editableRoles, async (request, response, next) => {
   try {
     const updates = {};
-    for (const field of ["title", "durationMinutes", "status", "notes"]) {
+    for (const field of ["durationMinutes", "status", "notes"]) {
       if (request.body[field] !== undefined) updates[field] = request.body[field];
+    }
+    if (request.body.title !== undefined) {
+      if (!String(request.body.title).trim()) return response.status(400).json({ message: "অ্যাপয়েন্টমেন্টের কারণ লিখুন" });
+      updates.title = String(request.body.title).trim();
+    }
+    if (updates.status !== undefined && !["scheduled", "completed", "cancelled"].includes(updates.status)) {
+      return response.status(400).json({ message: "অ্যাপয়েন্টমেন্টের সঠিক অবস্থা নির্বাচন করুন" });
+    }
+    if (updates.durationMinutes !== undefined) {
+      const duration = Number(updates.durationMinutes);
+      if (!Number.isFinite(duration) || duration < 5 || duration > 480) {
+        return response.status(400).json({ message: "সময় ৫ থেকে ৪৮০ মিনিটের মধ্যে দিন" });
+      }
+      updates.durationMinutes = duration;
     }
     if (request.body.startsAt !== undefined) {
       const startsAt = new Date(request.body.startsAt);
@@ -94,6 +108,19 @@ router.patch("/:appointmentId", editableRoles, async (request, response, next) =
     ).populate("animalId", "animalCode name species").lean();
     if (!appointment) return response.status(404).json({ message: "অ্যাপয়েন্টমেন্টটি পাওয়া যায়নি" });
     return response.json({ appointment });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.delete("/:appointmentId", editableRoles, async (request, response, next) => {
+  try {
+    const appointment = await Appointment.findOneAndDelete({
+      _id: request.params.appointmentId,
+      clinicId: request.user.clinicId,
+    }).select("_id");
+    if (!appointment) return response.status(404).json({ message: "অ্যাপয়েন্টমেন্টটি পাওয়া যায়নি" });
+    return response.json({ deleted: true });
   } catch (error) {
     return next(error);
   }

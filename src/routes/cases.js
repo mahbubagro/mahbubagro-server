@@ -2,6 +2,7 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import Animal from "../models/Animal.js";
 import Case from "../models/Case.js";
+import Visit from "../models/Visit.js";
 import { requireRole } from "../middleware/auth.js";
 
 const router = Router();
@@ -63,15 +64,27 @@ router.get("/:caseId", async (request, response, next) => {
 
 router.patch("/:caseId", requireRole("admin", "veterinarian"), async (request, response, next) => {
   try {
-    if (!["open", "resolved", "archived"].includes(request.body.status)) {
+    const updates = {};
+    if (request.body.status !== undefined) {
+      if (!["open", "resolved", "archived"].includes(request.body.status)) {
       return response.status(400).json({ message: "কেসের সঠিক অবস্থা নির্বাচন করুন" });
+      }
+      updates.status = request.body.status;
+      updates.resolvedAt = request.body.status === "resolved" ? new Date() : null;
     }
-    const updates = {
-      status: request.body.status,
-      resolvedAt: request.body.status === "resolved" ? new Date() : null,
-      updatedBy: request.user.id,
-    };
+    if (request.body.title !== undefined) {
+      if (!String(request.body.title).trim()) return response.status(400).json({ message: "কেসের শিরোনাম আবশ্যক" });
+      updates.title = String(request.body.title).trim();
+    }
+    if (request.body.startedAt !== undefined) {
+      const startedAt = new Date(request.body.startedAt);
+      if (Number.isNaN(startedAt.getTime())) return response.status(400).json({ message: "সঠিক শুরুর তারিখ দিন" });
+      updates.startedAt = startedAt;
+    }
+    if (request.body.isChronic !== undefined) updates.isChronic = Boolean(request.body.isChronic);
+    if (request.body.isRecurrent !== undefined) updates.isRecurrent = Boolean(request.body.isRecurrent);
     if (request.body.summary !== undefined) updates.summary = String(request.body.summary).slice(0, 2000);
+    updates.updatedBy = request.user.id;
     const animalCase = await Case.findOneAndUpdate(
       { _id: request.params.caseId, clinicId: request.user.clinicId, deletedAt: null },
       { $set: updates },
@@ -79,6 +92,25 @@ router.patch("/:caseId", requireRole("admin", "veterinarian"), async (request, r
     ).lean();
     if (!animalCase) return response.status(404).json({ message: "কেসটি পাওয়া যায়নি" });
     return response.json({ case: animalCase });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.delete("/:caseId", requireRole("admin", "veterinarian"), async (request, response, next) => {
+  try {
+    const deletedAt = new Date();
+    const animalCase = await Case.findOneAndUpdate(
+      { _id: request.params.caseId, clinicId: request.user.clinicId, deletedAt: null },
+      { $set: { deletedAt, status: "archived", updatedBy: request.user.id } },
+      { new: true }
+    ).select("_id");
+    if (!animalCase) return response.status(404).json({ message: "কেসটি পাওয়া যায়নি" });
+    await Visit.updateMany(
+      { caseId: animalCase._id, clinicId: request.user.clinicId, deletedAt: null },
+      { $set: { deletedAt, updatedBy: request.user.id } }
+    );
+    return response.json({ deleted: true });
   } catch (error) {
     return next(error);
   }
